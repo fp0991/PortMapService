@@ -6,7 +6,7 @@
 
 PortMapService 是基于 .NET 10 的高性能 TCP 端口转发服务，使用异步套接字处理并发连接。每条规则将本机的监听 IP 地址和端口映射到指定的上游主机和 TCP 端口。内置多语种 Web 管理后台可管理规则和 IP 访问名单，并查看活动连接与实时流量。管理 API 支持操作规则和访问名单，上游服务也可使用 `GET /api/clientendpoint` 查询来访客户端的实际 IP 地址和源端口。
 
-项目简介、开发初衷和中英文后台截图见[仓库首页](../README.md)。
+项目简介、开发初衷和中英文后台截图见[仓库首页](../README.md#简体中文)。
 
 ### 在 Windows 上从源码运行
 
@@ -225,7 +225,7 @@ dotnet publish ./PortMapService.csproj -c Release -r linux-x64 -o ./artifacts/li
 
 PortMapService is a high-performance TCP port forwarding service built on .NET 10. It uses asynchronous sockets to handle concurrent connections. Each rule forwards connections from a local listening IP address and port to an upstream host and TCP port. The built-in multilingual web console manages rules and IP access lists and shows active connections and live traffic. The management API operates on rules and access lists. Upstream services can use `GET /api/clientendpoint` to look up the original client's IP address and source port.
 
-See the [main README](../README.md) for the project overview, motivation, and screenshots in both languages.
+See the [main README](../README.md#english) for the project overview, motivation, and screenshots in both languages.
 
 ### Run from source on Windows
 
