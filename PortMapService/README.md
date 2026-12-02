@@ -1,10 +1,12 @@
-# PortMapService
+# PortMapService 详细使用说明
 
-PortMapService 是一个面向 Windows 的 TCP 端口映射服务。每条规则将一个本地监听地址和端口转发到指定主机和端口。ASP.NET Core 管理后台与转发服务在同一进程中运行，可发布为 Windows x64 Native AOT 可执行文件。
+PortMapService 是基于 .NET 10 的高性能 TCP 端口转发服务，使用异步套接字处理并发连接。每条规则将本机的监听 IP 地址和端口映射到指定的上游主机和 TCP 端口。内置多语种 Web 管理后台可管理规则和 IP 访问名单，并查看活动连接与实时流量。管理 API 支持操作规则和访问名单，上游服务也可使用 `GET /api/clientendpoint` 查询来访客户端的实际 IP 地址和源端口。
 
-## 本机运行
+项目简介、开发初衷和中英文后台截图见[仓库首页](../README.md)。
 
-源码构建需要支持 `net10.0` 的 .NET SDK，以及同级的 `Shineway.Net` 项目。先复制密码配置模板，填写两个不同的密码，然后启动。
+## 在 Windows 上从源码运行
+
+安装 .NET 10 SDK。仓库已经包含 `Shineway.Net` 依赖项目。在含有 `PortMapService.csproj` 的 `PortMapService` 子目录打开 PowerShell。首次运行时，复制密码配置模板，在记事本中填写两个不同的非空密码，保存并关闭记事本。
 
 ```powershell
 New-Item -ItemType Directory -Path .\data -Force
@@ -12,10 +14,10 @@ if (-not (Test-Path -LiteralPath .\data\admin-auth.json)) {
   Copy-Item .\admin-auth.example.json .\data\admin-auth.json
   Start-Process notepad.exe -ArgumentList '.\data\admin-auth.json' -Wait
 }
-dotnet run --project .\PortMapService.csproj -- --data-dir .\data
+dotnet run --project .\PortMapService.csproj --no-launch-profile -- --data-dir .\data
 ```
 
-`admin-auth.json` 的 `loginPassword` 用于登录，`secondaryPassword` 用于每次写入。密码支持 Unicode，两项必填并且必须不同。修改密码后重启服务，已有会话随即失效。此前自动生成的 `admin.token` 已停用。
+`admin-auth.json` 的 `loginPassword` 用于登录，`secondaryPassword` 用于确认后台写入。密码支持 Unicode，两项必填并且必须不同。修改密码后重启服务，已有会话随即失效。
 
 打开 `http://127.0.0.1:9080/` 登录。默认规则为空，重启后从数据目录中的 `settings.json` 加载已保存的规则。省略 `--data-dir` 时，程序读取可执行文件所在目录下的 `data`，与 PowerShell 当前目录无关。
 
@@ -27,7 +29,7 @@ dotnet run --project .\PortMapService.csproj -- --data-dir .\data
 
 ### 管理后台监听
 
-在 `admin-auth.json` 中用 `listenAddress` 指定 IPv4 或 IPv6 地址，用 `listenPort` 指定 `1` 到 `65535` 的端口，重启服务后生效。省略两项时使用 `127.0.0.1:9080`。配置文件中明确指定的端口优先；现有命令行 `--admin-port` 和安装参数 `-AdminPort` 在配置缺少 `listenPort` 时作为后备。
+在 `admin-auth.json` 中用 `listenAddress` 指定 IPv4 或 IPv6 地址，用 `listenPort` 指定 `1` 到 `65535` 的端口，重启服务后生效。默认使用 `127.0.0.1:9080`。命令行参数 `--admin-port` 可指定备用端口，配置文件中的 `listenPort` 优先。
 
 远程访问时可以绑定服务器网卡的 IP，并用 `http://服务器IP:配置端口/` 打开管理后台。使用 `0.0.0.0` 或 `::` 通配监听时，客户端仍使用服务器的实际 IP。IPv6 地址在 URL 中需要方括号，例如 `http://[::1]:9080/`。后台使用 HTTP，在可信管理网络内访问或通过加密通道接入。启用的转发规则不能占用管理端口。
 
@@ -41,7 +43,7 @@ dotnet run --project .\PortMapService.csproj -- --data-dir .\data
 
 `admin-auth.json` 可选的 `maxTotalConnections` 限制所有转发规则合计的连接数，默认 `2048`。`maxHttpConnections` 限制管理后台与 API 访问接口合计的 HTTP 连接数，默认 `512`。两项取值为 `1` 至 `65535`，修改后重启生效。达到上限时，新连接会被拒绝，正在使用的连接继续工作。单条转发规则的并发上限仍会独立检查。
 
-新安装脚本会授予 Windows 服务账户修改 `admin-auth.json` 的权限。从旧版升级时，如果后台提示文件不可写，请在管理员 PowerShell 中对实际安装目录下的配置文件授予该权限。
+Windows 发布版的 `-install` 命令会为专用服务身份配置数据目录和身份验证文件的权限。从旧版升级时，如果后台提示文件不可写，请在管理员 PowerShell 中对实际数据目录下的配置文件授予该权限。
 
 ```powershell
 icacls 'D:\PortMapService\data\admin-auth.json' /grant 'NT SERVICE\PortMapService:(M)'
@@ -77,13 +79,15 @@ XOR 仅用于兼容已有链路。需要保护转发内容时，由原协议在�
 
 ### 后端查询客户端真实端点
 
-兼容旧版 Shineway.Socket PortMapHttpService 的 `GET /api/clientendpoint?ip=<IP>&port=<端口>`。可在 `admin-auth.json` 中设置 `"ApiPort": "192.168.137.1:10001"` 并重启，将地址替换成后端能访问的宿主机内网地址。省略 `ApiPort` 或设为 `null` 时，可使用 `settings.json` 中已保存的备用地址 `migratedApiPort`。两处都未设置时关闭 API 监听。单写端口号会监听全部 IPv4 地址。支持 `[IPv6]:端口`。调用方可直接请求 API 访问接口，无需管理后台登录。请将该监听绑定到业务后端所在的可信网络。管理后台、API 访问接口和启用的转发规则使用不同的监听端口。
+`GET /api/clientendpoint?ip=<IP>&port=<端口>` 兼容旧版 Shineway.Socket PortMapHttpService。新实例默认关闭 API 监听。要启用，可以在 `admin-auth.json` 中设置 `"ApiPort": "192.168.137.1:10001"` 并重启，将地址替换成后端能访问的宿主机内网地址。仅填写端口号时会监听全部 IPv4 地址，也支持 `[IPv6]:端口`。
+
+省略 `ApiPort` 或将其设为 `null` 时，服务会尝试使用 `settings.json` 中的迁移地址 `migratedApiPort`。在 `admin-auth.json` 中设置 `"apiDisabled": true` 可关闭 API 监听，同时跳过迁移地址。重新启用时，配置有效的 API 地址，将 `apiDisabled` 改为 `false` 并重启。调用方可直接请求 API 访问接口，无需管理后台登录。请将该监听绑定到业务后端所在的可信网络。管理后台、API 访问接口和启用的转发规则使用不同的监听端口。
 
 `ip` 和 `port` 是业务后端从转发连接的 `RemoteEndPoint` 读取的对端 IP 和端口。命中时 HTTP 200 返回 `{"found":true,"ip":"203.0.113.8","port":5555}`，其中地址属于原始客户端。未命中同样返回 HTTP 200，正文为 `{"found":false,"ip":null,"port":0}`。无效参数返回 HTTP 400。IPv4 映射 IPv6 地址会自动归一化。记录在转发连接存续期间有效，双向连接结束后保留 5 分钟，服务重启会清空。
 
 MailServer 的 `Mail:ClientEndpoint:Endpoint` 可沿用旧地址。只要 `ApiPort` 绑定与旧服务一致，调用方式和返回格式都无需调整。
 
-启动时，API 访问接口若因地址无效、端口冲突或监听失败而无法启用，管理后台和正常转发规则会继续工作，后台会显示原因。显式设置的 `ApiPort` 优先于备用地址。处理配置或网卡问题后，重启服务即可重新尝试绑定。
+启用 API 访问接口时，显式设置的 `ApiPort` 格式无效或与管理后台共用端口会导致服务报告配置错误并退出。迁移地址无效、与管理端口冲突，或者 API 监听无法绑定时，管理后台和正常转发规则会继续工作，后台会显示原因。修正配置或网卡问题后，重启服务即可重新尝试绑定。
 
 管理后台和 API 访问接口可分别绑定到不同网卡。例如后台只接受同机 YARP 的请求，API 访问接口供业务后端和管理脚本访问，可在 `data/admin-auth.json` 中设置以下三个字段，同时保留已有密码及其他配置。`192.168.137.1` 必须是服务部署机器上相应网卡的 IP。
 
@@ -102,7 +106,7 @@ MailServer 的 `Mail:ClientEndpoint:Endpoint` 可沿用旧地址。只要 `ApiPo
 管理接口与 `GET /api/clientendpoint` 共用「API 访问接口」，调用时使用该接口当前生效的 IP 和端口。管理请求用 `X-API-Key` 请求头传递密钥，真实客户端查询沿用原调用方式，无需密钥。管理后台页面和密钥的创建、撤销使用后台监听。
 
 ```powershell
-$base = 'http://127.0.0.1:10001'
+$base = 'http://192.168.137.1:10001'
 $headers = @{ 'X-API-Key' = $env:PORTMAP_API_KEY }
 Invoke-RestMethod -Uri "$base/api/management/rules" -Headers $headers
 
@@ -141,7 +145,9 @@ Invoke-RestMethod -Method Put -Uri "$base$path" -Headers $headers -ContentType '
 
 ## Windows x64 Native AOT
 
-在安装了 C++ 桌面开发工作负载和 Windows SDK 的 Windows 构建机上发布。目标机可直接运行发布目录中的 EXE。管理页资源嵌入 EXE。 [Microsoft Native AOT 发布说明](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
+下载 Windows x64 Release Native AOT 压缩包并解压，管理页资源已嵌入 EXE。 [下载最新版 Windows x64 ZIP](https://github.com/fp0991/PortMapService/releases/latest/download/PortMapService-win-x64.zip)
+
+如需自行构建，在装有 C++ 桌面开发工作负载和 Windows SDK 的 Windows 构建机上，进入含有 `PortMapService.csproj` 的子目录并运行以下命令。 [Microsoft Native AOT 发布说明](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)
 
 ```powershell
 dotnet publish .\PortMapService.csproj -c Release -r win-x64 -o .\artifacts\win-x64
@@ -149,7 +155,7 @@ dotnet publish .\PortMapService.csproj -c Release -r win-x64 -o .\artifacts\win-
 
 ### 安装为 Windows 服务
 
-将发布目录复制到目标机的受保护程序目录，在该目录打开管理员 PowerShell 并运行安装命令。服务以 `LocalService` 运行，使用专用服务身份访问受限的数据目录，并配置为开机自动启动。
+将解压后的文件复制到目标机的受保护程序目录，在该目录打开管理员 PowerShell 并运行自动配置命令。服务以 `LocalService` 运行，使用专用服务身份访问受限的数据目录，并配置为开机自动启动。
 
 ```powershell
 .\PortMapService.exe -install
@@ -160,10 +166,10 @@ dotnet publish .\PortMapService.csproj -c Release -r win-x64 -o .\artifacts\win-
 需要指定数据目录或管理后台的后备端口时，可在注册时使用 `--data-dir` 和 `--admin-port`。`admin-auth.json` 中显式设置的 `listenPort` 优先。`--no-start` 会照常补齐配置并注册服务，随后可运行 `Start-Service PortMapService` 启动。
 
 ```powershell
-.\PortMapService.exe -install --data-dir 'D:\PortMapServiceData' --admin-port 9080 --no-start
+.\PortMapService.exe -install --data-dir "$env:ProgramData\PortMapServiceData" --admin-port 9081 --no-start
 ```
 
-密码文件包含实际凭据，应保留在数据目录，避免提交到版本库。升级时先停止服务，再替换程序并启动。已注册服务继续使用它的启动参数。随包的 `Install-PortMapService.ps1` 会转交给同一安装命令。
+密码文件包含实际凭据，应保留在数据目录，避免提交到版本库。升级时先停止服务，再替换程序并启动。已注册服务继续使用它的启动参数。
 
 ### 卸载 Windows 服务
 
@@ -190,12 +196,21 @@ sc.exe failureflag PortMapService 0
 
 [Windows 服务恢复动作说明](https://learn.microsoft.com/windows/win32/api/winsvc/ns-winsvc-service_failure_actionsw)
 
-### 验证发布文件
+### 验证服务启动
 
-以下冒烟测试在回环地址运行临时服务进程和 TCP 上游，使用独立数据目录，需要 Python 3。可传 `--admin-bind-ip` 加测本机指定网卡地址。
+安装完成后，可按默认管理地址检查 Windows 服务状态和后台响应。自定义管理地址或端口时，替换示例中的 URL。
 
 ```powershell
-python .\tests\smoke_test.py .\artifacts\win-x64\PortMapService.exe
+Get-Service PortMapService
+(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:9080/').StatusCode
 ```
 
-使用 `--mailserver-resolver-source` 指向 MailServer 的 `Services/ClientEndpointResolver.cs`，还可用未修改的调用代码验证原生服务的查询协议。
+服务应显示 `Running`，管理首页应返回 HTTP `200`。登录后，可在「映射规则」页面查看各条规则的监听状态和目标端口检测结果。
+
+## 从源码发布 Linux Native AOT
+
+在装有 .NET 10 SDK 和原生构建工具链的 Linux 构建机上，进入含有 `PortMapService.csproj` 的子目录。以下命令以 Linux x64 为例。 [Microsoft Native AOT 构建要求](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites)
+
+```bash
+dotnet publish ./PortMapService.csproj -c Release -r linux-x64 -o ./artifacts/linux-x64
+```
