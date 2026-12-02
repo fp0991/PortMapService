@@ -48,7 +48,9 @@ dotnet run --project .\PortMapService\PortMapService.csproj --no-launch-profile 
 
 当前仅提供 **Windows x64 Release Native AOT** 预编译版本。
 
-在装有 Visual Studio「使用 C++ 的桌面开发」工作负载和 Windows SDK 的 Windows 构建机上，从仓库根目录发布 Windows x64 Native AOT 可执行文件。
+下载并解压 ZIP，然后按下方的 Release 版命令安装。 [下载 Windows x64 Native AOT ZIP](https://github.com/fp0991/PortMapService/releases/latest/download/PortMapService-win-x64.zip)
+
+如需从源码构建，在装有 Visual Studio「使用 C++ 的桌面开发」工作负载和 Windows SDK 的 Windows 构建机上，从仓库根目录执行以下命令。
 
 ```powershell
 dotnet publish .\PortMapService\PortMapService.csproj -c Release -r win-x64 -o .\PortMapService\artifacts\win-x64
@@ -128,7 +130,9 @@ The optional `ApiPort` field in `admin-auth.json`, for example `"ApiPort": "127.
 
 The only prebuilt version currently provided is the **Windows x64 Release Native AOT** build.
 
-On a Windows build machine with the Visual Studio **Desktop development with C++** workload and a Windows SDK, publish the Windows x64 Native AOT executable from the repository root.
+Download and extract the ZIP, then follow the Release installation instructions below. [Download the Windows x64 Native AOT ZIP](https://github.com/fp0991/PortMapService/releases/latest/download/PortMapService-win-x64.zip)
+
+To build from source, run the following command from the repository root on a Windows build machine with the Visual Studio **Desktop development with C++** workload and a Windows SDK.
 
 ```powershell
 dotnet publish .\PortMapService\PortMapService.csproj -c Release -r win-x64 -o .\PortMapService\artifacts\win-x64
