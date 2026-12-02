@@ -88,7 +88,7 @@ dotnet publish .\PortMapService\PortMapService.csproj -c Release -r win-x64 -o .
 dotnet publish ./PortMapService/PortMapService.csproj -c Release -r linux-x64 -o ./PortMapService/artifacts/linux-x64
 ```
 
-[详细运行和 API 文档](PortMapService/README.md) · [MIT 许可证](LICENSE)
+[详细运行和 API 文档](PortMapService/README.md#简体中文) · [MIT 许可证](LICENSE)
 
 ## English
 
@@ -176,4 +176,4 @@ The project uses cross-platform .NET 10, the successor to .NET Core. You can pub
 dotnet publish ./PortMapService/PortMapService.csproj -c Release -r linux-x64 -o ./PortMapService/artifacts/linux-x64
 ```
 
-[Detailed operations and API documentation in Chinese](PortMapService/README.md) · [MIT license](LICENSE)
+[Detailed operations and API documentation](PortMapService/README.md#english) · [MIT license](LICENSE)
