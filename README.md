@@ -30,6 +30,8 @@ dotnet run --project .\PortMapService\PortMapService.csproj --no-launch-profile 
 
 ![PortMapService 简体中文管理后台的映射规则页面](docs/images/admin-console-zh-cn.png)
 
+截图中的远程桌面示例配置为监听 `0.0.0.0:3390`，转发到 `127.0.0.1:3389`。演示规则处于停用状态。
+
 ### 配置
 
 `--data-dir` 指定数据目录。省略时使用程序所在目录下的 `data`。下面的文件路径相对于数据目录。
@@ -107,6 +109,8 @@ Open `http://127.0.0.1:9080/`, select English in the language menu if needed, an
 ### Administration console screenshot
 
 ![Forwarding rules in the PortMapService administration console in English](docs/images/admin-console-en.png)
+
+The Remote Desktop example is configured to listen on `0.0.0.0:3390` and forward to `127.0.0.1:3389`. The example rule is disabled.
 
 ### Configuration
 
