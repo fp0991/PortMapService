@@ -4,7 +4,13 @@
 
 ## 简体中文
 
-PortMapService 是一个基于 .NET 10 的 TCP 端口转发服务。每条规则把服务所在机器的监听 IP 和端口映射到一个上游主机和 TCP 端口。例如，上游 Web 服务已在本机 `127.0.0.1:8080` 运行时，可以通过 `127.0.0.1:18080` 转发访问它。内置 Web 后台可管理转发规则和 IP 白名单、黑名单，也可查看活动连接和实时流量。
+PortMapService 是一个基于 .NET 10 的高性能 TCP 端口转发服务，使用异步套接字处理并发连接。每条规则将本机监听的 IP 地址和端口映射到指定的上游主机和 TCP 端口。例如，本机运行在 `127.0.0.1:8080` 的 Web 服务，可以通过 `127.0.0.1:18080` 转发访问。
+
+内置多语种 Web 管理后台，可管理转发规则和 IP 白名单、黑名单，并查看活动连接和实时流量。服务提供用于管理规则和访问名单的 API，上游服务也可通过 `/api/clientendpoint` 查询来访客户端的实际 IP 地址和源端口。
+
+### 开发初衷
+
+一台物理宿主机常会运行多个虚拟机。虚拟机没有独立的公网 IP 时，可以由宿主机接收外部连接，再把流量转发到对应的虚拟机。实际部署中，操作系统自带的端口转发工具在规则管理、故障排查和长期运行稳定性方面难以满足需求。PortMapService 由此诞生，让管理员能在宿主机上集中管理多个虚拟机的服务入口，并查看每条转发规则的运行状态。
 
 ### 从源码启动
 
@@ -86,7 +92,13 @@ dotnet publish ./PortMapService/PortMapService.csproj -c Release -r linux-x64 -o
 
 ## English
 
-PortMapService is a TCP port forwarding service built on .NET 10. Each rule maps a local listening IP address and port to an upstream host and TCP port. For example, if a local web service is already running at `127.0.0.1:8080`, you can forward connections to it through `127.0.0.1:18080`. The built-in web console manages forwarding rules and IP allowlists and denylists, and displays active connections and live traffic.
+PortMapService is a high-performance TCP forwarding service built on .NET 10. It uses asynchronous sockets to handle concurrent connections. Each rule maps a local listening IP address and port to an upstream host and TCP port. For example, you can reach a local web service running at `127.0.0.1:8080` through a forwarding rule listening at `127.0.0.1:18080`.
+
+The built-in multilingual web console lets you manage forwarding rules and IP allowlists and denylists, and view active connections and live traffic. The service provides an API for managing rules and access lists. Upstream services can use `/api/clientendpoint` to look up the original client's IP address and source port.
+
+### Why it was built
+
+A single physical host often runs several virtual machines. When those VMs have no public IP addresses of their own, the host can accept incoming connections and forward them to the appropriate VM. In practice, the operating system's built-in port forwarding tools fell short in rule management, troubleshooting, and long-term reliability. PortMapService was built to give administrators a central place on the host to manage how clients reach those VMs and see the status of each forwarding rule.
 
 ### Run from source
 
