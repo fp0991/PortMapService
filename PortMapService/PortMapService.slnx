@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../Shineway.Net/Shineway.Net.csproj" />
+  <Project Path="PortMapService.csproj" />
+</Solution>

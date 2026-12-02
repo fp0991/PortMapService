@@ -1,0 +1,5 @@
+/artifacts/
+/publish/
+/data/
+admin-auth.json
+**/__pycache__/

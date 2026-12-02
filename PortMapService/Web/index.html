@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title data-i18n="pageTitle">PortMap · 端口映射</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/i18n-ui.js" defer></script>
+  <script src="/i18n-runtime.js" defer></script>
+  <script src="/i18n-errors.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/service-settings.js" defer></script>
+  <script src="/api-docs.js" defer></script>
+  <script src="/api-keys.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="wordmark">
+        <span class="wordmark-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7h17m-5-4 5 4-5 4M21 17H4m5-4-5 4 5 4"/>
+          </svg>
+        </span>
+        PortMap
+      </div>
+      <div class="topbar-actions">
+        <div class="language-control">
+          <label for="language" data-i18n="language">语言</label>
+          <select id="language">
+            <option value="en" lang="en">English</option>
+            <option value="fr" lang="fr">Français</option>
+            <option value="ja" lang="ja">日本語</option>
+            <option value="ko" lang="ko">한국어</option>
+            <option value="zh-CN" lang="zh-CN" selected>简体中文</option>
+            <option value="zh-TW" lang="zh-TW">繁體中文</option>
+            <option value="it" lang="it">Italiano</option>
+            <option value="es" lang="es">Español</option>
+          </select>
+        </div>
+        <span id="connection" class="connection" data-state="offline" role="status"><span class="connection-dot"></span><span id="connection-label">未登录</span></span>
+        <button id="logout" type="button" class="topbar-button" hidden>退出登录</button>
+      </div>
+    </div>
+  </header>
+
+  <noscript><p class="noscript" data-i18n="noscript">启用 JavaScript 后即可使用 PortMap 管理界面。</p></noscript>
+
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="login-card">
+      <h1 data-i18n="loginTitle">登录 PortMap</h1>
+      <p class="muted" data-i18n="loginIntro">输入登录密码以管理端口映射。</p>
+      <label class="field" for="login-password">
+        <span data-i18n="loginPassword">登录密码</span>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="form-error" role="alert" hidden></p>
+      <button id="login-submit" type="submit" class="button primary" data-i18n="signIn">登录</button>
+    </form>
+  </main>
+
+  <main id="dashboard" class="container" hidden>
+    <div class="page-heading">
+      <div>
+        <h1 data-i18n="mappingTitle">端口映射</h1>
+        <p class="muted" data-i18n="mappingIntro">在本机监听指定 TCP 端口，将连接转发到内网或其他网络地址。</p>
+      </div>
+      <button id="add-rule" type="button" class="button primary" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-i18n="newRule">新建规则</span>
+      </button>
+    </div>
+
+    <div id="notice" class="notice" role="status" hidden><span id="notice-message"></span><button id="retry" type="button" class="button secondary" data-i18n="retry">重试</button></div>
+    <p id="pending-api-port" class="notice" role="status" hidden></p>
+    <div id="feedback" class="feedback" role="status" hidden></div>
+
+    <dl class="stats" aria-label="转发概况" data-i18n-aria-label="forwardingOverview">
+      <div class="stat">
+        <dt data-i18n="rulesTotal">规则总数</dt><dd id="stat-total">—</dd>
+      </div>
+      <div class="stat">
+        <dt data-i18n="listeningRules">正在监听</dt><dd id="stat-listening">—</dd>
+      </div>
+      <div class="stat">
+        <dt data-i18n="activeConnections">活动连接</dt><dd id="stat-active">—</dd>
+      </div>
+      <div class="stat traffic-stat">
+        <dt data-i18n="totalUploadRate">总上传速率</dt><dd id="stat-upload">0 B/s</dd>
+      </div>
+      <div class="stat traffic-stat">
+        <dt data-i18n="totalDownloadRate">总下载速率</dt><dd id="stat-download">0 B/s</dd>
+      </div>
+    </dl>
+    <dl class="resource-stats" aria-label="服务资源" data-i18n-aria-label="serviceResources">
+      <div class="resource-stat">
+        <dt data-i18n="resourceCpu" title="以进程可用逻辑处理器的总容量为 100%。" data-i18n-title="resourceCpuHelp">服务 CPU</dt>
+        <dd id="resource-cpu">—</dd>
+      </div>
+      <div class="resource-stat">
+        <dt data-i18n="resourceWorkingSet" title="PortMapService 进程当前驻留在物理内存中的工作集。" data-i18n-title="resourceWorkingSetHelp">工作集内存</dt>
+        <dd id="resource-memory">—</dd>
+      </div>
+      <div class="resource-stat">
+        <dt data-i18n="resourceThreads" title="PortMapService 进程的操作系统线程总数。" data-i18n-title="resourceThreadsHelp">线程数</dt>
+        <dd id="resource-threads">—</dd>
+      </div>
+      <div class="resource-stat">
+        <dt>
+          <span data-i18n="resourceSocketOperations">Socket 异步操作</span>
+          <span class="resource-hint" data-i18n="resourceSocketOperationsHelp">转发和目标探测中在途的 Accept、Connect、Receive、Send</span>
+        </dt>
+        <dd id="resource-sockets">—</dd>
+      </div>
+    </dl>
+    <p id="traffic-message" class="muted traffic-message" role="status" hidden></p>
+
+    <section class="workspace" aria-label="映射配置" data-i18n-aria-label="mappingSettings">
+      <div class="tab-list" role="tablist" aria-label="配置类别" data-i18n-aria-label="settingsSections">
+        <button id="rules-tab" type="button" role="tab" aria-controls="rules-panel" aria-selected="true" data-i18n="mappingRules">映射规则</button>
+        <button id="global-tab" type="button" role="tab" aria-controls="global-panel" aria-selected="false" tabindex="-1" data-i18n="globalAccessLists">全局访问名单</button>
+        <button id="service-tab" type="button" role="tab" aria-controls="service-panel" aria-selected="false" tabindex="-1" data-i18n="serviceSettings">服务设置</button>
+        <button id="api-keys-tab" type="button" role="tab" aria-controls="api-keys-panel" aria-selected="false" tabindex="-1" data-i18n="apiKeysTitle">API Key</button>
+      </div>
+
+      <section id="rules-panel" class="tab-panel" role="tabpanel" aria-labelledby="rules-tab">
+        <div class="probe-toolbar">
+          <button id="probe-targets" type="button" class="button secondary" data-i18n="verifyAllTargets" disabled>验证所有目标端口</button>
+          <p id="probe-progress" class="probe-progress" role="status" hidden></p>
+        </div>
+        <div id="rule-table" class="table-scroll" tabindex="0" role="region" aria-label="TCP 映射规则" data-i18n-aria-label="tcpMappingRules" hidden>
+          <table class="rules-table">
+            <thead><tr>
+              <th scope="col" data-i18n="ruleColumn">规则</th><th scope="col" data-i18n="listenAddress">监听地址</th><th scope="col" data-i18n="targetColumn">转发目标</th>
+              <th scope="col" data-i18n="listenStatus">监听状态</th><th scope="col" data-i18n="targetCheck">目标检测</th><th scope="col" data-i18n="connectionsColumn">连接</th>
+              <th scope="col" title="客户端到目标" data-i18n="uploadRate" data-i18n-title="clientToTarget">上传速率</th><th scope="col" title="目标到客户端" data-i18n="downloadRate" data-i18n-title="targetToClient">下载速率</th><th scope="col" data-i18n="actionsColumn">操作</th>
+            </tr></thead>
+            <tbody id="rule-list"></tbody>
+          </table>
+        </div>
+        <div id="empty" class="empty" hidden>
+          <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h17m-5-4 5 4-5 4M21 17H4m5-4-5 4 5 4"/></svg></span>
+          <h2 data-i18n="emptyRulesTitle">还没有映射规则</h2>
+          <p class="muted" data-i18n="emptyRulesIntro">新建规则后，服务会监听指定地址并将 TCP 连接转发到目标。</p>
+          <button id="empty-add" type="button" class="button secondary" data-i18n="firstRule">新建第一条规则</button>
+        </div>
+      </section>
+
+      <section id="global-panel" class="tab-panel global-panel" role="tabpanel" aria-labelledby="global-tab" hidden>
+        <h2 data-i18n="globalAccessLists">全局访问名单</h2>
+        <p class="muted" data-i18n="globalPolicy">应用于所有转发规则。拒绝名单优先。命中全局允许名单时可跳过规则的允许名单和自动封禁。</p>
+        <div class="current-visitor">
+          <p><span data-i18n="currentVisitorIp">当前访问 IP</span> <span id="visitor-ip" class="visitor-ip">—</span></p>
+          <button id="visitor-allow" type="button" class="button secondary" disabled>加入白名单</button>
+        </div>
+        <form id="global-form">
+          <fieldset id="global-fields" disabled>
+            <div class="form-grid">
+              <label class="field" for="global-allow"><span data-i18n="globalAllowList">全局允许名单</span><textarea id="global-allow" name="globalAllow" rows="6" spellcheck="false" aria-describedby="global-list-format"></textarea></label>
+              <label class="field" for="global-deny"><span data-i18n="globalDenyList">全局拒绝名单</span><textarea id="global-deny" name="globalDeny" rows="6" spellcheck="false" aria-describedby="global-list-format"></textarea></label>
+            </div>
+            <p id="global-list-format" class="help" data-i18n="globalListFormat">每行一项，支持单个 IP、CIDR 网段和 IP 范围，例如 192.0.2.10、2001:db8::/64 或 192.0.2.1-192.0.2.9。</p>
+            <label class="field timeout-field" for="idle-timeout">
+              <span data-i18n="idleTimeout">连接空闲超时（秒）</span><input id="idle-timeout" name="idleTimeoutSeconds" type="number" min="1" max="86400" step="1" required>
+            </label>
+          </fieldset>
+          <p id="global-error" class="form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button id="global-reload" type="button" class="button secondary" data-i18n="reloadSettings" hidden>加载最新配置</button>
+            <button id="global-save" type="submit" class="button primary" data-i18n="saveGlobalSettings" disabled>保存全局设置</button>
+          </div>
+        </form>
+      </section>
+      <section id="service-panel" class="tab-panel global-panel" role="tabpanel" aria-labelledby="service-tab" hidden></section>
+      <section id="api-keys-panel" class="tab-panel global-panel" role="tabpanel" aria-labelledby="api-keys-tab" hidden>
+        <h2 data-i18n="apiKeysTitle">API Key</h2>
+        <p class="muted" data-i18n="apiKeysIntro">为调用管理 API 的程序创建独立密钥。撤销后，使用该密钥的程序将失去访问权限。</p>
+        <form id="api-key-form" class="api-key-form" novalidate>
+          <label class="field" for="api-key-name"><span data-i18n="apiKeyName">密钥名称</span><input id="api-key-name" type="text" autocomplete="off" maxlength="80" required></label>
+          <button id="api-key-create" type="submit" class="button primary" data-i18n="apiKeyCreate" disabled>创建 API Key</button>
+        </form>
+        <div id="api-key-reveal" class="api-key-reveal" hidden>
+          <label for="api-key-secret" data-i18n="apiKeyNew">新 API Key</label>
+          <p class="help" id="api-key-once" data-i18n="apiKeyOnce">请立即复制并妥善保存。页面只显示这一次。</p>
+          <div class="api-key-form">
+            <input id="api-key-secret" class="api-key-secret" type="text" spellcheck="false" autocomplete="off" aria-describedby="api-key-once" readonly>
+            <button id="api-key-copy" type="button" class="button secondary" data-i18n="apiKeyCopy">复制</button>
+            <button id="api-key-dismiss" type="button" class="button secondary" data-i18n="close">关闭</button>
+          </div>
+          <p id="api-key-copy-feedback" class="help" role="status" hidden></p>
+        </div>
+        <div class="api-key-list-heading">
+          <h3 data-i18n="apiKeyList">已创建的密钥</h3>
+          <button id="api-key-reload" type="button" class="button secondary" data-i18n="apiKeyReload">刷新列表</button>
+        </div>
+        <p id="api-key-feedback" class="feedback" role="status" hidden></p>
+        <p id="api-key-empty" class="muted" data-i18n="apiKeyEmpty" hidden>还没有 API Key。</p>
+        <div id="api-key-table" class="table-scroll" tabindex="0" role="region" aria-labelledby="api-keys-tab" hidden>
+          <table class="api-key-table">
+            <thead><tr><th scope="col" data-i18n="apiKeyName">密钥名称</th><th scope="col">ID</th><th scope="col" data-i18n="apiKeyCreatedAt">创建时间</th><th scope="col" data-i18n="actionsColumn">操作</th></tr></thead>
+            <tbody id="api-key-rows"></tbody>
+          </table>
+        </div>
+        <details class="service-lookup-guide">
+          <summary data-i18n="apiKeyUsage">管理 API 调用示例</summary>
+          <p data-i18n="apiKeyUsageIntro">请向当前生效的 API 访问接口 的地址和端口发送示例请求，并在 X-API-Key 请求头中提供密钥。当前生效的接口地址和完整调用说明见服务设置。</p>
+          <dl class="service-lookup-examples"><div><dt data-i18n="apiKeyUsageRequest">请求示例</dt><dd><code>GET /api/management/rules
+X-API-Key: &lt;api-key&gt;</code></dd></div></dl>
+        </details>
+      </section>
+    </section>
+    <aside id="rules-note" class="rules-note">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-8h.01"/></svg>
+      <div><h2 data-i18n="ruleAccessPolicy">规则访问策略</h2><p data-i18n="ruleAccessPolicyIntro">使用全局访问名单管理所有规则的访问来源。每条规则还可设置允许名单、拒绝名单和自动封禁。</p></div>
+    </aside>
+  </main>
+
+  <template id="api-key-row">
+    <tr>
+      <th class="api-key-name" scope="row"></th><td class="api-key-id endpoint"></td><td class="api-key-created"></td>
+      <td><button class="row-button danger-text" type="button" data-i18n="apiKeyRevoke">撤销</button></td>
+    </tr>
+  </template>
+
+  <template id="rule-row">
+    <tr>
+      <th scope="row" class="rule-name"></th>
+      <td class="endpoint listen"></td>
+      <td class="endpoint target"></td>
+      <td><span class="state-badge"></span><span class="state-error" hidden></span></td>
+      <td><span class="probe-result" data-state="untested">未检测</span></td>
+      <td class="counts"><button type="button" class="row-button active-count" data-action="connections" aria-haspopup="dialog">0</button></td>
+      <td class="rate-cell upload-rate">0 B/s</td>
+      <td class="rate-cell download-rate">0 B/s</td>
+      <td>
+        <div class="row-actions">
+          <button type="button" class="row-button" data-action="edit" data-i18n="editRuleAction">编辑</button>
+          <button type="button" class="row-button" data-action="toggle"></button>
+          <button type="button" class="row-button danger-text" data-action="delete" data-i18n="deleteRuleAction">删除</button>
+        </div>
+      </td>
+    </tr>
+  </template>
+
+  <dialog id="connections-dialog" class="dialog connections-dialog" aria-labelledby="connections-title" aria-describedby="connections-rule">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div><h2 id="connections-title" data-i18n="visitorConnections">访客连接</h2><p id="connections-rule" class="muted"></p></div>
+      </div>
+      <div class="dialog-body">
+        <p id="connections-message" class="muted connections-message" role="status" hidden></p>
+        <table id="connections-table" class="connections-table" hidden>
+          <thead><tr><th scope="col" data-i18n="visitorIp">访客 IP</th><th scope="col" data-i18n="sourcePort">源端口</th></tr></thead>
+          <tbody id="connections-list"></tbody>
+        </table>
+      </div>
+      <div class="dialog-footer form-actions"><button type="submit" class="button secondary" data-i18n="close" autofocus>关闭</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="rule-dialog" class="dialog" aria-labelledby="rule-title">
+    <form id="rule-form">
+      <div class="dialog-heading">
+        <div><h2 id="rule-title">新建规则</h2><p class="muted" data-i18n="ruleEditorIntro">配置监听地址、目标和规则级访问控制。</p></div>
+        <button id="rule-close" type="button" class="close-button" aria-label="关闭规则编辑" data-i18n-aria-label="closeRuleEditor">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <fieldset id="rule-fields">
+          <div class="form-grid">
+            <label class="field full" for="rule-name"><span data-i18n="ruleName">规则名称</span><input id="rule-name" name="name" placeholder="可选" data-i18n-placeholder="optional" autofocus></label>
+            <label class="field" for="listen-address"><span data-i18n="listenAddress">监听地址</span><select id="listen-address" name="listenAddress" required></select></label>
+            <label class="field" for="listen-port"><span data-i18n="listenPort">监听端口</span><input id="listen-port" name="listenPort" type="number" min="1" max="65535" step="1" required></label>
+            <label class="field" for="target-host"><span data-i18n="targetHost">目标主机</span><input id="target-host" name="targetHost" spellcheck="false" placeholder="目标域名或 IP 地址" data-i18n-placeholder="targetHostExample" required></label>
+            <label class="field" for="target-port"><span data-i18n="targetPort">目标端口</span><input id="target-port" name="targetPort" type="number" min="1" max="65535" step="1" required></label>
+          </div>
+          <label class="check-field"><input name="enabled" type="checkbox"><span data-i18n="enableRule">启用规则</span></label>
+
+          <div class="form-section">
+            <h3 data-i18n="accessControl">访问控制</h3>
+            <div class="form-grid">
+              <label class="field" for="rule-allow"><span data-i18n="allowList">允许名单</span><textarea id="rule-allow" name="allow" rows="4" spellcheck="false" aria-describedby="rule-list-format"></textarea></label>
+              <label class="field" for="rule-deny"><span data-i18n="denyList">拒绝名单</span><textarea id="rule-deny" name="deny" rows="4" spellcheck="false" aria-describedby="rule-list-format"></textarea></label>
+            </div>
+            <p id="rule-list-format" class="help" data-i18n="ruleListFormat">每行一个 IP、CIDR 网段或 IP 范围。拒绝名单优先。允许名单有条目时，仅接纳命中规则或全局允许名单的地址。</p>
+          </div>
+
+          <div class="form-section">
+            <h3 data-i18n="connectionLimits">连接限制</h3>
+            <div class="form-grid three-columns">
+              <label class="field" for="max-connections"><span data-i18n="maxConnections">最大并发连接</span><input id="max-connections" name="maxConnections" type="number" min="1" max="4096" step="1" required></label>
+              <label class="field" for="autoban-limit"><span data-i18n="autoBanThreshold">自动封禁阈值</span><input id="autoban-limit" name="autoBanLimit" type="number" min="0" max="2147483647" step="1" required aria-describedby="autoban-help"></label>
+              <label class="field" for="autoban-minutes"><span data-i18n="banDuration">封禁时长（分钟）</span><input id="autoban-minutes" name="autoBanMinutes" type="number" min="0" max="10080" step="any" required aria-describedby="autoban-help"></label>
+            </div>
+            <p id="autoban-help" class="help" data-i18n="autoBanHelp">按来源 IP 统计 2 分钟内的连接次数。阈值为 0 时关闭，允许名单中的地址可跳过自动封禁。</p>
+            <label class="check-field"><input name="legacyXor" type="checkbox" aria-describedby="xor-help"><span data-i18n="enableLegacyXor">启用旧版 XOR 兼容</span></label>
+            <p id="xor-help" class="help" data-i18n="legacyXorHelp">仅供使用相同 XOR 混淆协议的旧客户端使用。</p>
+          </div>
+        </fieldset>
+      </div>
+      <div class="dialog-footer">
+        <p id="rule-error" class="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button id="rule-reload" type="button" class="button secondary" data-i18n="reloadSettings" hidden>加载最新配置</button>
+          <button id="rule-cancel" type="button" class="button secondary" data-i18n="cancel">取消</button>
+          <button id="rule-save" type="submit" class="button primary" data-i18n="saveRule">保存规则</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form method="dialog">
+      <div class="dialog-heading"><h2 id="confirm-title"></h2></div>
+      <div class="dialog-body"><p id="confirm-message" class="muted"></p></div>
+      <div class="dialog-footer form-actions">
+        <button type="submit" value="cancel" class="button secondary" data-i18n="cancel" autofocus>取消</button>
+        <button id="confirm-submit" type="submit" value="confirm" class="button primary"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="secondary-dialog" class="dialog confirm-dialog" aria-labelledby="secondary-title" aria-describedby="secondary-message">
+    <form id="secondary-form">
+      <div class="dialog-heading"><h2 id="secondary-title" data-i18n="verifySecondaryPassword">验证二级密码</h2></div>
+      <div class="dialog-body">
+        <p id="secondary-message" class="muted"></p>
+        <label class="field secondary-field" for="secondary-password">
+          <span data-i18n="secondaryPassword">二级密码</span>
+          <input id="secondary-password" type="password" autocomplete="off" required autofocus>
+        </label>
+        <p id="secondary-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer form-actions">
+        <button id="secondary-cancel" type="button" class="button secondary" data-i18n="cancel">取消</button>
+        <button id="secondary-submit" type="submit" class="button primary"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

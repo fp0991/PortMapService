@@ -1,0 +1,8 @@
+{
+  "loginPassword": "",
+  "secondaryPassword": "",
+  "listenAddress": "127.0.0.1",
+  "listenPort": 9080,
+  "ApiPort": null,
+  "trustedAdminProxies": []
+}
