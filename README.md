@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-PortMapService 是面向 Windows 的 TCP 端口转发服务。每条规则把服务所在机器的监听 IP 和端口映射到一个上游主机和 TCP 端口。例如，上游 Web 服务已在本机 `127.0.0.1:8080` 运行时，可以通过 `127.0.0.1:18080` 转发访问它。内置 Web 后台可管理转发规则和 IP 白名单、黑名单，也可查看活动连接和实时流量。
+PortMapService 是一个基于 .NET 10 的 TCP 端口转发服务。每条规则把服务所在机器的监听 IP 和端口映射到一个上游主机和 TCP 端口。例如，上游 Web 服务已在本机 `127.0.0.1:8080` 运行时，可以通过 `127.0.0.1:18080` 转发访问它。内置 Web 后台可管理转发规则和 IP 白名单、黑名单，也可查看活动连接和实时流量。
 
 ### 从源码启动
 
@@ -26,6 +26,10 @@ dotnet run --project .\PortMapService\PortMapService.csproj --no-launch-profile 
 
 打开 `http://127.0.0.1:9080/`，用 `loginPassword` 登录。到「映射规则」选择「新建规则」，填入监听 IP、监听端口、目标主机和目标端口，启用规则，然后用 `secondaryPassword` 确认保存。以开头的 Web 服务为例，填入监听 `127.0.0.1:18080` 和目标 `127.0.0.1:8080`，再访问 `http://127.0.0.1:18080/` 验证转发。按 `Ctrl+C` 停止前台进程。
 
+### 管理后台截图
+
+![PortMapService 简体中文管理后台的映射规则页面](docs/images/admin-console-zh-cn.png)
+
 ### 配置
 
 `--data-dir` 指定数据目录。省略时使用程序所在目录下的 `data`。下面的文件路径相对于数据目录。
@@ -40,19 +44,45 @@ dotnet run --project .\PortMapService\PortMapService.csproj --no-launch-profile 
 
 ### 发布并安装为 Windows 服务
 
+当前仅提供 **Windows x64 Release Native AOT** 预编译版本。
+
 在装有 Visual Studio「使用 C++ 的桌面开发」工作负载和 Windows SDK 的 Windows 构建机上，从仓库根目录发布 Windows x64 Native AOT 可执行文件。
 
 ```powershell
 dotnet publish .\PortMapService\PortMapService.csproj -c Release -r win-x64 -o .\PortMapService\artifacts\win-x64
 ```
 
-把发布目录复制到目标机的受保护程序目录，在该目录打开管理员 PowerShell，然后运行 `.\PortMapService.exe -install`。安装命令注册并启动服务，并设置开机自动启动。若数据目录没有 `admin-auth.json`，安装命令会生成并在控制台显示两套密码。可以用 `--data-dir` 指定数据目录。若安装时加了 `--no-start`，可用 `Start-Service PortMapService` 手动启动。安装完成后使用配置的后台地址登录，默认是 `http://127.0.0.1:9080/`。
+#### Release 版命令行自动配置
+
+把发布目录复制到目标机的受保护程序目录，在该目录打开管理员 PowerShell，运行发布版 EXE。
+
+```powershell
+.\PortMapService.exe -install
+```
+
+安装命令会准备数据目录和服务账户权限，补齐缺失的配置文件，注册并启动 `PortMapService`，并设为开机自动启动。首次生成 `admin-auth.json` 时，控制台会显示随机生成的登录密码和二级密码。首次生成 `settings.json` 时，转发规则为空。已存在的配置内容会保留。默认后台地址是 `http://127.0.0.1:9080/`。
+
+以下命令使用独立的数据目录，把后台备用端口设为 `9081`，并延后本次启动。
+
+```powershell
+.\PortMapService.exe -install --data-dir "$env:ProgramData\PortMapServiceData" --admin-port 9081 --no-start
+```
+
+`admin-auth.json` 中显式填写的 `listenPort` 优先于 `--admin-port`。准备好后运行 `Start-Service PortMapService`，再用实际配置的地址和端口登录。
+
+### 从源码发布 Linux Native AOT
+
+项目基于跨平台的 .NET 10（.NET Core 的后续版本），可在装有 .NET 10 SDK 和原生构建工具链的 Linux 构建机上自行发布 Linux Native AOT 版本。以下以 Linux x64 为例，从仓库根目录执行。 [Microsoft Native AOT 构建要求](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites)
+
+```bash
+dotnet publish ./PortMapService/PortMapService.csproj -c Release -r linux-x64 -o ./PortMapService/artifacts/linux-x64
+```
 
 [详细运行和 API 文档](PortMapService/README.md) · [MIT 许可证](LICENSE)
 
 ## English
 
-PortMapService forwards TCP connections on Windows. Each rule maps a local listening IP address and port to an upstream host and TCP port. For example, if a local web service is already running at `127.0.0.1:8080`, you can forward connections to it through `127.0.0.1:18080`. The built-in web console manages forwarding rules and IP allowlists and denylists, and displays active connections and live traffic.
+PortMapService is a TCP port forwarding service built on .NET 10. Each rule maps a local listening IP address and port to an upstream host and TCP port. For example, if a local web service is already running at `127.0.0.1:8080`, you can forward connections to it through `127.0.0.1:18080`. The built-in web console manages forwarding rules and IP allowlists and denylists, and displays active connections and live traffic.
 
 ### Run from source
 
@@ -74,6 +104,10 @@ dotnet run --project .\PortMapService\PortMapService.csproj --no-launch-profile 
 
 Open `http://127.0.0.1:9080/`, select English in the language menu if needed, and sign in with `loginPassword`. Under **Forwarding rules**, select **New rule**. Enter the listening IP and port and the target host and port, enable the rule, and confirm the save with `secondaryPassword`. For the web service example above, listen on `127.0.0.1:18080`, target `127.0.0.1:8080`, and visit `http://127.0.0.1:18080/` to check forwarding. Press `Ctrl+C` to stop the foreground process.
 
+### Administration console screenshot
+
+![Forwarding rules in the PortMapService administration console in English](docs/images/admin-console-en.png)
+
 ### Configuration
 
 `--data-dir` selects the data directory. By default, the service uses the `data` folder next to the executable. The files below are relative to that directory.
@@ -88,12 +122,38 @@ The optional `ApiPort` field in `admin-auth.json`, for example `"ApiPort": "127.
 
 ### Publish and install as a Windows service
 
+The only prebuilt version currently provided is the **Windows x64 Release Native AOT** build.
+
 On a Windows build machine with the Visual Studio **Desktop development with C++** workload and a Windows SDK, publish the Windows x64 Native AOT executable from the repository root.
 
 ```powershell
 dotnet publish .\PortMapService\PortMapService.csproj -c Release -r win-x64 -o .\PortMapService\artifacts\win-x64
 ```
 
-Copy the publish directory to a protected application directory on the target machine. Open an elevated PowerShell prompt there and run `.\PortMapService.exe -install`. This registers and starts the service and configures it to start at boot. If the data directory has no `admin-auth.json`, the installer generates both passwords and displays them in the console. Use `--data-dir` to select a data directory. If you installed with `--no-start`, run `Start-Service PortMapService` to start it. Sign in at the configured console address, which defaults to `http://127.0.0.1:9080/`.
+#### Automatic configuration from the Release command line
+
+Copy the publish directory to a protected application directory on the target machine. Open an elevated PowerShell prompt there and run the published executable.
+
+```powershell
+.\PortMapService.exe -install
+```
+
+The installer prepares the data directory and service account permissions, creates any missing configuration files, registers and starts `PortMapService`, and sets it to start at boot. When it creates `admin-auth.json`, it displays the generated login and secondary passwords in the console. It creates `settings.json` with an empty rule list. Existing configuration values are preserved. The default console address is `http://127.0.0.1:9080/`.
+
+The following example selects a dedicated data directory, sets the fallback console port to `9081`, and defers the initial start.
+
+```powershell
+.\PortMapService.exe -install --data-dir "$env:ProgramData\PortMapServiceData" --admin-port 9081 --no-start
+```
+
+An explicit `listenPort` in `admin-auth.json` takes precedence over `--admin-port`. When ready, run `Start-Service PortMapService` and sign in at the configured address and port.
+
+### Publish Linux Native AOT from source
+
+The project uses cross-platform .NET 10, the successor to .NET Core. You can publish a Linux Native AOT build from source on a Linux machine with the .NET 10 SDK and native build tools installed. Run this Linux x64 example from the repository root. [Microsoft Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites)
+
+```bash
+dotnet publish ./PortMapService/PortMapService.csproj -c Release -r linux-x64 -o ./PortMapService/artifacts/linux-x64
+```
 
 [Detailed operations and API documentation in Chinese](PortMapService/README.md) · [MIT license](LICENSE)
